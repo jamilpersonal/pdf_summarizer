@@ -1,0 +1,34 @@
+# Local production-like stack: the app plus PostgreSQL.
+#   cp .env.example .env   (set SECRET_KEY and, optionally, an LLM API key)
+#   docker compose up --build
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pdfsummarizer
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pdfsummarizer}
+      POSTGRES_DB: pdfsummarizer
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pdfsummarizer -d pdfsummarizer"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg2://pdfsummarizer:${POSTGRES_PASSWORD:-pdfsummarizer}@db:5432/pdfsummarizer
+      ENVIRONMENT: production
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:

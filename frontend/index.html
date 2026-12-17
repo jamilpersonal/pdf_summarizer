@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Upload a PDF, get a summary and interactive notes, and chat with the document.">
+  <title>PDF Summarizer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%238b9cff'/%3E%3Cpath d='M9 10h14M9 16h14M9 22h8' stroke='%230f1324' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="PDF Summarizer home">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <rect width="32" height="32" rx="8"></rect>
+        <path d="M9 10h14M9 16h14M9 22h8"></path>
+      </svg>
+      <span>PDF Summarizer</span>
+    </a>
+    <div id="userbar" class="userbar" hidden>
+      <span id="user-email" class="user-email"></span>
+      <button id="logout" class="btn btn-quiet" type="button">Log out</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Signed-out view -->
+    <section id="auth-view" class="auth" aria-labelledby="auth-title">
+      <div class="auth-intro">
+        <h1 id="auth-title">Drop in a PDF. Get notes, then ask it anything.</h1>
+        <p>Upload a paper, report or chapter. You get a summary and notes you can tick off, star and edit, flashcards to revise, and a chat that answers questions about the document with page references.</p>
+        <ul class="auth-points">
+          <li>Summary you can read in a minute</li>
+          <li>Interactive notes: tick, star, edit, add your own</li>
+          <li>Chat with the PDF and see the pages behind each answer</li>
+          <li>Flashcards for quick revision</li>
+        </ul>
+      </div>
+
+      <div class="auth-card">
+        <div class="segmented" role="group" aria-label="Account">
+          <button id="mode-login" class="seg" type="button" aria-pressed="true">Log in</button>
+          <button id="mode-signup" class="seg" type="button" aria-pressed="false">Create account</button>
+        </div>
+        <form id="auth-form" novalidate>
+          <label class="field">
+            <span>Email</span>
+            <input id="email" name="email" type="email" autocomplete="email" required>
+          </label>
+          <label class="field">
+            <span>Password</span>
+            <input id="password" name="password" type="password" autocomplete="current-password" minlength="8" required>
+            <small id="password-hint" hidden>Use at least 8 characters.</small>
+          </label>
+          <p id="auth-error" class="form-error" role="alert" hidden></p>
+          <button id="auth-submit" class="btn btn-primary" type="submit">Log in</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Signed-in view -->
+    <section id="app-view" class="workspace-grid" hidden>
+      <aside class="library" aria-label="Your documents">
+        <h2>Library</h2>
+        <label class="field">
+          <span class="sr-only">Search your documents</span>
+          <input id="doc-search" type="search" placeholder="Search names, summaries, terms" autocomplete="off">
+        </label>
+        <div class="chips" role="group" aria-label="Filter by summary type">
+          <button class="chip" type="button" data-engine="all" aria-pressed="true">All</button>
+          <button class="chip" type="button" data-engine="ai" aria-pressed="false">AI</button>
+          <button class="chip" type="button" data-engine="extractive" aria-pressed="false">Basic</button>
+        </div>
+        <ul id="doc-list" class="doc-list"></ul>
+        <p id="doc-empty" class="empty" hidden></p>
+      </aside>
+
+      <div class="workspace">
+        <p id="mode-banner" class="banner" hidden></p>
+
+        <label id="dropzone" class="dropzone">
+          <input id="file-input" class="sr-only" type="file" accept="application/pdf,.pdf">
+          <span class="dz-title">Drop a PDF here, or choose a file</span>
+          <span class="dz-sub">Text-based PDFs up to <span id="max-mb">15</span> MB</span>
+        </label>
+
+        <div id="processing" class="processing" role="status" hidden>
+          <span class="spinner" aria-hidden="true"></span>
+          <span id="processing-text">Reading your PDF and writing notes…</span>
+        </div>
+
+        <article id="result" class="result" hidden>
+          <header class="result-head">
+            <div class="result-title-wrap">
+              <h2 id="result-title"></h2>
+              <div id="result-meta" class="meta"></div>
+            </div>
+            <div class="actions">
+              <button id="copy" class="btn" type="button">Copy summary</button>
+              <button id="download" class="btn" type="button">Download .md</button>
+              <button id="delete" class="btn btn-danger" type="button">Delete</button>
+            </div>
+          </header>
+
+          <div class="result-body">
+            <section class="study" aria-label="Study material">
+              <div class="tabs" role="tablist" aria-label="Result sections">
+                <button class="tab" type="button" role="tab" data-tab="summary" aria-selected="true">Summary</button>
+                <button class="tab" type="button" role="tab" data-tab="notes" aria-selected="false">Notes</button>
+                <button class="tab" type="button" role="tab" data-tab="cards" aria-selected="false">Flashcards</button>
+                <button class="tab" type="button" role="tab" data-tab="terms" aria-selected="false">Key terms</button>
+                <button class="tab tab-chat" type="button" role="tab" data-tab="chat" aria-selected="false">Chat</button>
+              </div>
+
+              <div class="study-main">
+                <div id="note-tools" class="note-tools" hidden>
+                  <label class="field">
+                    <span class="sr-only">Filter notes</span>
+                    <input id="note-filter" type="search" placeholder="Filter notes" autocomplete="off">
+                  </label>
+                  <div class="chips" role="group" aria-label="Show notes">
+                    <button class="chip" type="button" data-notes="all" aria-pressed="true">All</button>
+                    <button class="chip" type="button" data-notes="starred" aria-pressed="false">Starred</button>
+                    <button class="chip" type="button" data-notes="todo" aria-pressed="false">To review</button>
+                  </div>
+                  <div class="progress-wrap">
+                    <progress id="note-progress" value="0" max="1" aria-label="Notes reviewed"></progress>
+                    <span id="note-progress-text" class="progress-text"></span>
+                    <span id="note-status" class="progress-text" role="status"></span>
+                  </div>
+                </div>
+                <div id="panel" class="panel" role="tabpanel"></div>
+              </div>
+            </section>
+
+            <aside id="chat" class="chat" aria-label="Chat with this document">
+              <header class="chat-head">
+                <h3>Ask this document</h3>
+                <button id="chat-clear" class="btn btn-quiet btn-small" type="button">Clear chat</button>
+              </header>
+              <div id="chat-log" class="chat-log" role="log" aria-live="polite"></div>
+              <div id="chat-suggest" class="suggest" hidden></div>
+              <form id="chat-form" class="chat-form" novalidate>
+                <label class="sr-only" for="chat-input">Your question</label>
+                <textarea id="chat-input" rows="1" maxlength="1000" placeholder="Ask anything about this document"></textarea>
+                <button id="chat-send" class="btn btn-primary" type="submit">Send</button>
+              </form>
+            </aside>
+          </div>
+        </article>
+
+        <p id="placeholder" class="placeholder">Your summary and notes appear here. Upload a PDF, or pick one from your library.</p>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
